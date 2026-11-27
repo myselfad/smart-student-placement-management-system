@@ -154,15 +154,128 @@ async function main() {
     }
   }
 
-  // 5. Create Drives
+  // 5. Create or Update Drives (Future December 2026 dates & diverse combinations)
   const drivesData = [
-    { companyName: 'TechNova', title: 'Software Engineer', comp: '12 LPA', type: 'Full-time', openings: 5, status: DriveStatus.OPEN },
-    { companyName: 'TCS', title: 'Ninja Developer', comp: '5.5 LPA', type: 'Full-time', openings: 20, status: DriveStatus.CLOSED },
-    { companyName: 'Deloitte', title: 'Technology Analyst', comp: '8.5 LPA', type: 'Full-time', openings: 8, status: DriveStatus.OPEN },
-    { companyName: 'Accenture', title: 'Associate Software Engineer', comp: '6.5 LPA', type: 'Full-time', openings: 15, status: DriveStatus.OPEN },
-    { companyName: 'Infosys', title: 'Systems Engineer', comp: '6 LPA', type: 'Full-time', openings: 30, status: DriveStatus.ARCHIVED },
-    { companyName: 'Cognizant', title: 'GenC Developer', comp: '7.2 LPA', type: 'Full-time', openings: 12, status: DriveStatus.OPEN },
-    { companyName: 'Capgemini', title: 'Senior Analyst', comp: '10 LPA', type: 'Full-time', openings: 4, status: DriveStatus.OPEN }
+    {
+      companyName: 'TechNova',
+      title: 'Software Engineer',
+      comp: '12 LPA',
+      type: 'Full-time',
+      location: 'Bangalore / Hybrid',
+      openings: 5,
+      status: DriveStatus.OPEN,
+      deadline: new Date('2026-12-28T23:59:59Z'),
+      minCgpa: 8.5,
+      maxBacklogs: 0,
+      branches: ['Computer Science', 'Information Technology'],
+      years: [2025, 2026],
+      desc: 'Build scalable AI-powered cloud platforms and distributed microservices.',
+    },
+    {
+      companyName: 'Deloitte',
+      title: 'Technology Analyst',
+      comp: '8.5 LPA',
+      type: 'Full-time',
+      location: 'Hyderabad / Pune',
+      openings: 8,
+      status: DriveStatus.OPEN,
+      deadline: new Date('2026-12-20T23:59:59Z'),
+      minCgpa: 7.5,
+      maxBacklogs: 0,
+      branches: ['Computer Science', 'Information Technology', 'Electronics'],
+      years: [2025, 2026],
+      desc: 'Work with enterprise consulting teams on cloud modernization and data engineering.',
+    },
+    {
+      companyName: 'Capgemini',
+      title: 'Senior Analyst',
+      comp: '10 LPA',
+      type: 'Full-time',
+      location: 'Mumbai / Remote',
+      openings: 4,
+      status: DriveStatus.OPEN,
+      deadline: new Date('2026-12-24T23:59:59Z'),
+      minCgpa: 7.0,
+      maxBacklogs: 1,
+      branches: ['Computer Science', 'Information Technology', 'Electronics'],
+      years: [2025, 2026],
+      desc: 'Lead full-stack application delivery for global banking and retail clients.',
+    },
+    {
+      companyName: 'Accenture',
+      title: 'Associate Software Engineer',
+      comp: '6.5 LPA',
+      type: 'Full-time',
+      location: 'Pan India',
+      openings: 15,
+      status: DriveStatus.OPEN,
+      deadline: new Date('2026-12-15T23:59:59Z'),
+      minCgpa: 6.0,
+      maxBacklogs: 2,
+      branches: ['Computer Science', 'Information Technology', 'Electronics', 'Mechanical', 'Civil'],
+      years: [2025, 2026],
+      desc: 'Open to all engineering branches. Design, build, and test enterprise software solutions.',
+    },
+    {
+      companyName: 'Cognizant',
+      title: 'GenC Developer',
+      comp: '7.2 LPA',
+      type: 'Full-time',
+      location: 'Chennai / Pune',
+      openings: 12,
+      status: DriveStatus.OPEN,
+      deadline: new Date('2026-12-18T23:59:59Z'),
+      minCgpa: 6.5,
+      maxBacklogs: 1,
+      branches: ['Computer Science', 'Information Technology', 'Electronics'],
+      years: [2025, 2026],
+      desc: 'Develop modern Java/React applications for healthcare and financial platforms.',
+    },
+    {
+      companyName: 'Cognizant',
+      title: 'Software Development Intern',
+      comp: '35,000 / month',
+      type: 'Internship',
+      location: 'Remote / Hybrid',
+      openings: 10,
+      status: DriveStatus.OPEN,
+      deadline: new Date('2026-12-22T23:59:59Z'),
+      minCgpa: 6.5,
+      maxBacklogs: 0,
+      branches: ['Computer Science', 'Information Technology', 'Electronics'],
+      years: [2026, 2027],
+      desc: '6-month paid internship with pre-placement offer (PPO) opportunity.',
+    },
+    {
+      companyName: 'TCS',
+      title: 'Ninja Developer',
+      comp: '5.5 LPA',
+      type: 'Full-time',
+      location: 'Pan India',
+      openings: 20,
+      status: DriveStatus.OPEN,
+      deadline: new Date('2026-12-30T23:59:59Z'),
+      minCgpa: 6.0,
+      maxBacklogs: 1,
+      branches: ['Computer Science', 'Information Technology', 'Electronics', 'Mechanical'],
+      years: [2025, 2026],
+      desc: 'Join TCS Digital & Ninja engineering teams across multiple Indian tech hubs.',
+    },
+    {
+      companyName: 'Infosys',
+      title: 'Systems Engineer',
+      comp: '6 LPA',
+      type: 'Full-time',
+      location: 'Mysore / Pune',
+      openings: 30,
+      status: DriveStatus.CLOSED,
+      deadline: new Date('2026-12-10T23:59:59Z'),
+      minCgpa: 6.5,
+      maxBacklogs: 1,
+      branches: ['Computer Science', 'Information Technology', 'Electronics'],
+      years: [2025, 2026],
+      desc: 'Core systems engineering role (Closed drive for historical reference).',
+    },
   ];
 
   const drives = [];
@@ -174,19 +287,49 @@ async function main() {
         data: {
           companyId: comp.id,
           title: d.title,
-          description: `Looking for skilled ${d.title}s to join our fast-growing team.`,
-          location: 'Multiple Locations / Remote',
+          description: d.desc,
+          location: d.location,
           compensation: d.comp,
           jobType: d.type,
           openings: d.openings,
-          applicationDeadline: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000), // +15 days
+          applicationDeadline: d.deadline,
           status: d.status,
           createdByUserId: admin.id,
           eligibilityCriteria: {
             create: {
-              minCgpa: 6.5,
-              allowedBranches: ['Computer Science', 'Information Technology', 'Electronics'],
-              allowedGraduationYears: [2025, 2026]
+              minCgpa: d.minCgpa,
+              maxBacklogs: d.maxBacklogs,
+              allowedBranches: d.branches,
+              allowedGraduationYears: d.years,
+            }
+          }
+        }
+      });
+    } else {
+      drive = await prisma.placementDrive.update({
+        where: { id: drive.id },
+        data: {
+          description: d.desc,
+          location: d.location,
+          compensation: d.comp,
+          jobType: d.type,
+          openings: d.openings,
+          applicationDeadline: d.deadline,
+          status: d.status,
+          eligibilityCriteria: {
+            upsert: {
+              create: {
+                minCgpa: d.minCgpa,
+                maxBacklogs: d.maxBacklogs,
+                allowedBranches: d.branches,
+                allowedGraduationYears: d.years,
+              },
+              update: {
+                minCgpa: d.minCgpa,
+                maxBacklogs: d.maxBacklogs,
+                allowedBranches: d.branches,
+                allowedGraduationYears: d.years,
+              }
             }
           }
         }
