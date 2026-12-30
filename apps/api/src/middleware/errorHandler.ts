@@ -1,5 +1,12 @@
 import { Request, Response, NextFunction } from "express";
 
+// Connection failures as reported by Node, PostgreSQL, Prisma and the Supabase pooler
+const DATABASE_DOWN =
+  /ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|Can't reach database server|tenant\/user|connection timeout|Connection terminated/i;
+
+export const isDatabaseDown = (err: Error & { code?: string }) =>
+  ["P1000", "P1001", "P1002", "P1017"].includes(err.code ?? "") || DATABASE_DOWN.test(err.message ?? "");
+
 export const errorHandler = (
   err: Error,
   req: Request,
@@ -22,6 +29,12 @@ export const errorHandler = (
   const status = (err as Error & { status?: number }).status;
   if (status && status >= 400 && status < 500) {
     return res.status(status).json({ error: { code: "BAD_REQUEST", message: "The request could not be read." } });
+  }
+
+  if (isDatabaseDown(err)) {
+    return res.status(503).json({
+      error: { code: "DATABASE_UNAVAILABLE", message: "The portal cannot reach its database right now. Please try again later." },
+    });
   }
 
   // Sanitize Prisma errors so they don't expose schema details
