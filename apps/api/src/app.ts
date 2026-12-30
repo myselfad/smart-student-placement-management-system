@@ -72,7 +72,9 @@ const handleHealthCheck = async (_req: express.Request, res: express.Response) =
   } catch (err: any) {
     health.db = "error";
     health.status = "degraded";
-    health.error = err?.message || String(err);
+    console.error("[health] database check failed:", err?.message || err);
+    // The raw message can contain the database host, so keep it out of public responses
+    if (process.env.NODE_ENV !== "production") health.error = err?.message || String(err);
     health.code = err?.code || null;
     return res.status(503).json(health);
   }

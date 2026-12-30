@@ -1,48 +1,36 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { useState } from 'react';
-import { FileText, Search } from 'lucide-react';
+import { Download, FileText, Search } from 'lucide-react';
+import ErrorState from '../../components/ErrorState';
+import { downloadCsv } from '../../lib/csv';
+import { formatDate, statusLabel, statusVariant } from '../../lib/status';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Input } from '../../components/ui/Input';
-import { cn } from '../../components/ui/Button';
+import { Button, cn } from '../../components/ui/Button';
 import Loader from '../../components/Loader';
 
-type AppStatus = 'ALL' | 'APPLIED' | 'SHORTLISTED' | 'ASSESSMENT' | 'TECHNICAL_INTERVIEW' | 'HR_INTERVIEW' | 'SELECTED' | 'REJECTED';
-
-const STATUS_TABS: { label: string; value: AppStatus }[] = [
-  { label: 'All', value: 'ALL' },
-  { label: 'Applied', value: 'APPLIED' },
-  { label: 'Shortlisted', value: 'SHORTLISTED' },
-  { label: 'Interview', value: 'TECHNICAL_INTERVIEW' },
-  { label: 'Selected', value: 'SELECTED' },
-  { label: 'Rejected', value: 'REJECTED' },
+const STATUS_TABS: { label: string; matches: string[] }[] = [
+  { label: 'All', matches: [] },
+  { label: 'Applied', matches: ['APPLIED'] },
+  { label: 'Shortlisted', matches: ['SHORTLISTED'] },
+  { label: 'Assessment', matches: ['ASSESSMENT'] },
+  { label: 'Interview', matches: ['TECHNICAL_INTERVIEW', 'HR_INTERVIEW'] },
+  { label: 'Selected', matches: ['SELECTED'] },
+  { label: 'Rejected', matches: ['REJECTED'] },
 ];
-
-function getVariant(status: string): 'default' | 'secondary' | 'success' | 'warning' | 'destructive' | 'outline' {
-  switch (status) {
-    case 'SELECTED': return 'success';
-    case 'REJECTED': return 'destructive';
-    case 'SHORTLISTED':
-    case 'ASSESSMENT':
-    case 'TECHNICAL_INTERVIEW':
-    case 'HR_INTERVIEW':
-      return 'warning';
-    case 'APPLIED': return 'secondary';
-    default: return 'outline';
-  }
-}
 
 export default function AdminApplications() {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<AppStatus>('ALL');
+  const [statusFilter, setStatusFilter] = useState(STATUS_TABS[0]);
 
-  const { data: applications, isLoading } = useQuery({
+  const { data: applications, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin-applications'],
     queryFn: async () => {
-      const res = await apiClient.get('/applications/admin').catch(() => apiClient.get('/applications').catch(() => ({ data: [] })));
+      const res = await apiClient.get('/applications/admin');
       return res.data;
     }
   });
@@ -52,14 +40,15 @@ export default function AdminApplications() {
       app.studentProfile?.fullName?.toLowerCase().includes(search.toLowerCase()) ||
       app.drive?.title?.toLowerCase().includes(search.toLowerCase()) ||
       app.drive?.company?.name?.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === 'ALL' || app.status === statusFilter;
+    const matchesStatus = statusFilter.matches.length === 0 || statusFilter.matches.includes(app.status);
     return matchesSearch && matchesStatus;
   });
 
-  if (isLoading) return <Loader text="Loading applications..." />;
+  if (isLoading) return <Loader text="Loading applications…" />;
+  if (isError) return <ErrorState onRetry={refetch} />;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Applications"
         description="Track student applications across all placement drives."
@@ -73,19 +62,36 @@ export default function AdminApplications() {
             className="pl-9 w-52"
           />
         </div>
+        <Button
+          variant="outline"
+          className="gap-2"
+          disabled={filtered.length === 0}
+          onClick={() => downloadCsv('applications', filtered as any[], [
+            ['Student', (a) => a.studentProfile?.fullName],
+            ['Email', (a) => a.studentProfile?.user?.email],
+            ['Company', (a) => a.drive?.company?.name],
+            ['Role', (a) => a.drive?.title],
+            ['Status', (a) => statusLabel(a.status)],
+            ['Applied on', (a) => formatDate(a.appliedAt)],
+          ])}
+        >
+          <Download className="h-4 w-4" /> Export CSV
+        </Button>
       </PageHeader>
 
       {/* Status Tabs */}
-      <div className="flex gap-1 p-1 glass-card rounded-xl w-fit">
+      <div className="flex gap-1 p-1 bg-card border border-border rounded-xl w-fit max-w-full flex-wrap">
         {STATUS_TABS.map((tab) => (
           <button
-            key={tab.value}
-            onClick={() => setStatusFilter(tab.value)}
+            key={tab.label}
+            type="button"
+            aria-pressed={statusFilter === tab}
+            onClick={() => setStatusFilter(tab)}
             className={cn(
               'px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all duration-200',
-              statusFilter === tab.value
+              statusFilter === tab
                 ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30'
-                : 'text-muted-foreground hover:text-foreground hover:bg-white/50 dark:hover:bg-white/5'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
             )}
           >
             {tab.label}
@@ -97,7 +103,7 @@ export default function AdminApplications() {
         <EmptyState
           icon={<FileText className="h-10 w-10" />}
           title="No applications found"
-          description={search || statusFilter !== 'ALL' ? 'Try adjusting your filters.' : 'No applications have been submitted yet.'}
+          description={search || statusFilter.matches.length ? 'Try adjusting your filters.' : 'No applications have been submitted yet.'}
         />
       ) : (
         <Table>
@@ -131,11 +137,11 @@ export default function AdminApplications() {
                     <div className="text-xs text-muted-foreground">{app.drive?.company?.name}</div>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
-                    {app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : '—'}
+                    {app.appliedAt ? formatDate(app.appliedAt) : '—'}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={getVariant(app.status)}>
-                      {app.status?.replace(/_/g, ' ')}
+                    <Badge variant={statusVariant(app.status)}>
+                      {statusLabel(app.status)}
                     </Badge>
                   </TableCell>
                 </TableRow>

@@ -1,107 +1,80 @@
-import prisma from "../../lib/prisma";
 import { ApplicationStatus } from "@prisma/client";
+import prisma from "../../lib/prisma";
+import { DrivesService } from "../drives/drives.service";
+
+const IN_PROGRESS: ApplicationStatus[] = [
+  "APPLIED",
+  "SHORTLISTED",
+  "ASSESSMENT",
+  "TECHNICAL_INTERVIEW",
+  "HR_INTERVIEW",
+];
 
 export class DashboardService {
   static async getStudentDashboard(userId: string) {
-    const profile = await prisma.studentProfile.findUnique({ where: { userId } });
-    
-    if (!profile) return { activeApplications: 0, upcomingDeadlines: [] };
-
-    const activeApplicationsCount = await prisma.application.count({
-      where: {
-        studentProfileId: profile.id,
-        status: { notIn: ['REJECTED'] }
-      }
+    const profile = await prisma.studentProfile.findUnique({
+      where: { userId },
+      include: { applications: { select: { status: true } } },
     });
+    if (!profile) {
+      return { activeApplications: 0, offers: 0, eligibleDrives: 0, profileCompletionPct: 0, upcomingDeadlines: [] };
+    }
 
-    const upcomingDeadlines = await prisma.placementDrive.findMany({
-      where: {
-        status: 'OPEN',
-        applicationDeadline: { gt: new Date() }
-      },
-      orderBy: { applicationDeadline: 'asc' },
-      take: 3,
-      include: { company: true }
-    });
+    const now = new Date();
+    const live = (await DrivesService.getOpenForStudent(userId)).filter((d) => d.applicationDeadline > now);
 
     return {
-      activeApplications: activeApplicationsCount,
-      upcomingDeadlines
+      activeApplications: profile.applications.filter((a) => IN_PROGRESS.includes(a.status)).length,
+      offers: profile.applications.filter((a) => a.status === "SELECTED").length,
+      eligibleDrives: live.filter((d) => d.isEligible && !d.hasApplied).length,
+      profileCompletionPct: profile.profileCompletionPct,
+      upcomingDeadlines: live.slice(0, 5),
     };
   }
 
   static async getAdminDashboard() {
-    const [totalStudents, totalDrives, totalApplications, totalOffers] = await Promise.all([
+    const [totalStudents, totalDrives, byStatus, byDrive, drives, placedStudents] = await Promise.all([
       prisma.studentProfile.count(),
-      prisma.placementDrive.count({ where: { status: 'OPEN' } }),
-      prisma.application.count(),
-      prisma.application.count({ where: { status: 'SELECTED' } })
+      prisma.placementDrive.count({ where: { status: "OPEN" } }),
+      prisma.application.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.application.groupBy({ by: ["driveId"], _count: { _all: true } }),
+      prisma.placementDrive.findMany({ select: { id: true, company: { select: { name: true } } } }),
+      // One row per placed student, however many offers they hold
+      prisma.studentProfile.findMany({
+        where: { applications: { some: { status: "SELECTED" } } },
+        select: { branch: true },
+      }),
     ]);
 
-    // Group offers by branch
-    const offersByBranchData = await prisma.application.findMany({
-      where: { status: 'SELECTED' },
-      include: { studentProfile: { select: { branch: true } } }
-    });
-    const branchCounts: Record<string, number> = {};
-    for (const offer of offersByBranchData) {
-      const branch = offer.studentProfile.branch || 'Unknown';
-      branchCounts[branch] = (branchCounts[branch] || 0) + 1;
-    }
-    const offersByBranch = Object.entries(branchCounts).map(([branch, count]) => ({ name: branch, count }));
+    const statusCounts = new Map(byStatus.map((s) => [s.status, s._count._all]));
+    const totalApplications = byStatus.reduce((sum, s) => sum + s._count._all, 0);
 
-    // Group applications by status
-    const allApps = await prisma.application.findMany({
-      select: { status: true }
-    });
-    const statusCounts: Record<string, number> = {
-      APPLIED: 0,
-      SHORTLISTED: 0,
-      TECHNICAL_INTERVIEW: 0,
-      SELECTED: 0,
-      REJECTED: 0
-    };
-    for (const app of allApps) {
-      if (statusCounts[app.status] !== undefined) {
-        statusCounts[app.status]++;
-      } else {
-        statusCounts[app.status] = 1;
-      }
-    }
-    const applicationsByStatus = Object.entries(statusCounts).map(([status, count]) => ({
-      name: status.replace('_', ' '),
-      count
-    }));
-
-    // Group by company
-    const appsByDrive = await prisma.application.findMany({
-      include: {
-        drive: {
-          include: { company: true }
-        }
-      }
-    });
-    const companyCounts: Record<string, number> = {};
-    for (const app of appsByDrive) {
-      const company = app.drive.company.name;
-      companyCounts[company] = (companyCounts[company] || 0) + 1;
-    }
-    const applicationsByCompany = Object.entries(companyCounts).map(([company, count]) => ({
-      name: company,
-      count
-    })).sort((a, b) => b.count - a.count).slice(0, 5); // top 5 companies
+    const companyOf = new Map(drives.map((d) => [d.id, d.company.name]));
+    const byCompany = countBy(byDrive.map((d) => [companyOf.get(d.driveId) ?? "Unknown", d._count._all]));
+    const byBranch = countBy(placedStudents.map((s) => [s.branch || "Unknown", 1]));
 
     return {
       metrics: {
         totalStudents,
         totalDrives,
         totalApplications,
-        totalOffers,
-        placementPercentage: totalStudents > 0 ? Math.round((totalOffers / totalStudents) * 100) : 0
+        totalOffers: statusCounts.get("SELECTED") ?? 0,
+        placedStudents: placedStudents.length,
+        placementPercentage: totalStudents > 0 ? Math.round((placedStudents.length / totalStudents) * 100) : 0,
       },
-      offersByBranch,
-      applicationsByStatus,
-      applicationsByCompany
+      placedByBranch: byBranch,
+      // Always in pipeline order, including empty stages
+      applicationsByStatus: Object.values(ApplicationStatus).map((status) => ({
+        name: status.replace(/_/g, " "),
+        count: statusCounts.get(status) ?? 0,
+      })),
+      applicationsByCompany: byCompany.slice(0, 5),
     };
   }
+}
+
+function countBy(entries: [string, number][]) {
+  const totals = new Map<string, number>();
+  for (const [name, count] of entries) totals.set(name, (totals.get(name) ?? 0) + count);
+  return [...totals].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
 }

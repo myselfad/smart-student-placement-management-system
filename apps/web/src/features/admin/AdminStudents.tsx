@@ -1,29 +1,37 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { useState } from 'react';
-import { Users, Search, GraduationCap, CheckCircle2, Clock } from 'lucide-react';
+import { Download, Users, Search, GraduationCap, CheckCircle2, Clock } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Input } from '../../components/ui/Input';
 import Loader from '../../components/Loader';
+import ErrorState from '../../components/ErrorState';
+import { Button } from '../../components/ui/Button';
+import { downloadCsv } from '../../lib/csv';
+import { BRANCHES } from '../../lib/status';
 import { useNavigate } from 'react-router-dom';
 
 export default function AdminStudents() {
   const [search, setSearch] = useState('');
+  const [branch, setBranch] = useState('');
+  const [placement, setPlacement] = useState('');
   const navigate = useNavigate();
 
-  const { data: students, isLoading } = useQuery({
+  const { data: students, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin-students'],
     queryFn: async () => {
-      const res = await apiClient.get('/students').catch(() => ({ data: [] }));
+      const res = await apiClient.get('/students');
       return res.data;
     }
   });
 
   const filtered = (students || []).filter((s: any) => {
     const q = search.toLowerCase();
+    if (branch && s.branch !== branch) return false;
+    if (placement && s.isPlaced !== (placement === 'placed')) return false;
     return (
       !q ||
       s.fullName?.toLowerCase().includes(q) ||
@@ -32,10 +40,11 @@ export default function AdminStudents() {
     );
   });
 
-  if (isLoading) return <Loader text="Loading students..." />;
+  if (isLoading) return <Loader text="Loading students…" />;
+  if (isError) return <ErrorState onRetry={refetch} />;
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-10 animate-in fade-in duration-500">
+    <div className="space-y-6 max-w-7xl mx-auto pb-10 animate-fade-in">
       <PageHeader
         title="Students"
         description="Manage student profiles and placement progress."
@@ -49,14 +58,46 @@ export default function AdminStudents() {
             className="pl-9 w-64 shadow-sm"
           />
         </div>
+        <Button
+          variant="outline"
+          className="gap-2"
+          disabled={filtered.length === 0}
+          onClick={() => downloadCsv('students', filtered as any[], [
+            ['Name', (s) => s.fullName],
+            ['Email', (s) => s.email],
+            ['Phone', (s) => s.phone],
+            ['Branch', (s) => s.branch],
+            ['Graduation year', (s) => s.graduationYear],
+            ['CGPA', (s) => s.cgpa],
+            ['Backlogs', (s) => s.backlogCount],
+            ['Skills', (s) => s.skills?.join(', ')],
+            ['Applications', (s) => s.applicationCount],
+            ['Placed', (s) => (s.isPlaced ? 'Yes' : 'No')],
+          ])}
+        >
+          <Download className="h-4 w-4" /> Export CSV
+        </Button>
       </PageHeader>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)} className="h-9 rounded-lg border border-border bg-card px-3 text-sm">
+          <option value="">All branches</option>
+          {BRANCHES.map((b) => <option key={b}>{b}</option>)}
+        </select>
+        <select aria-label="Placement status" value={placement} onChange={(e) => setPlacement(e.target.value)} className="h-9 rounded-lg border border-border bg-card px-3 text-sm">
+          <option value="">Placed and seeking</option>
+          <option value="placed">Placed</option>
+          <option value="seeking">Seeking</option>
+        </select>
+        <span className="text-sm text-muted-foreground">{filtered.length} of {students?.length ?? 0} students</span>
+      </div>
+
       {filtered.length === 0 ? (
-        search ? (
+        students?.length ? (
           <EmptyState
             icon={<Search className="h-10 w-10" />}
             title="No results found"
-            description={`No students match "${search}". Try a different search term.`}
+            description="Try a different search or filter."
           />
         ) : (
           <EmptyState
@@ -66,16 +107,16 @@ export default function AdminStudents() {
           />
         )
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
           <Table>
-            <TableHeader className="bg-slate-50/80">
+            <TableHeader className="bg-muted/50">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="font-semibold text-slate-600">Student</TableHead>
-                <TableHead className="font-semibold text-slate-600">Branch</TableHead>
-                <TableHead className="font-semibold text-slate-600">CGPA</TableHead>
-                <TableHead className="font-semibold text-slate-600">Grad Year</TableHead>
-                <TableHead className="font-semibold text-slate-600">Backlogs</TableHead>
-                <TableHead className="font-semibold text-slate-600">Status</TableHead>
+                <TableHead className="font-semibold text-muted-foreground">Student</TableHead>
+                <TableHead className="font-semibold text-muted-foreground">Branch</TableHead>
+                <TableHead className="font-semibold text-muted-foreground">CGPA</TableHead>
+                <TableHead className="font-semibold text-muted-foreground">Grad Year</TableHead>
+                <TableHead className="font-semibold text-muted-foreground">Backlogs</TableHead>
+                <TableHead className="font-semibold text-muted-foreground">Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -87,7 +128,7 @@ export default function AdminStudents() {
                 return (
                   <TableRow 
                     key={student.id} 
-                    className="cursor-pointer hover:bg-slate-50 transition-colors"
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
                     onClick={() => navigate(`/admin/students/${student.id}`)}
                   >
                     <TableCell>
@@ -96,18 +137,18 @@ export default function AdminStudents() {
                           {initials}
                         </div>
                         <div>
-                          <div className="font-semibold text-slate-900">{student.fullName || 'Unnamed'}</div>
-                          <div className="text-xs text-slate-500 font-medium">{student.email}</div>
+                          <div className="font-semibold text-foreground">{student.fullName || 'Unnamed'}</div>
+                          <div className="text-xs text-muted-foreground font-medium">{student.email}</div>
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="text-slate-600 font-medium text-sm">{student.branch || '—'}</TableCell>
+                    <TableCell className="text-muted-foreground font-medium text-sm">{student.branch || '—'}</TableCell>
                     <TableCell>
                       {student.cgpa ? (
-                        <span className="font-semibold text-sm text-slate-900">{student.cgpa}</span>
-                      ) : <span className="text-slate-400 text-sm">—</span>}
+                        <span className="font-semibold text-sm text-foreground">{student.cgpa}</span>
+                      ) : <span className="text-muted-foreground text-sm">—</span>}
                     </TableCell>
-                    <TableCell className="text-slate-600 font-medium text-sm">{student.graduationYear || '—'}</TableCell>
+                    <TableCell className="text-muted-foreground font-medium text-sm">{student.graduationYear || '—'}</TableCell>
                     <TableCell>
                       {student.backlogCount > 0 ? (
                         <Badge variant="destructive" className="bg-red-50 text-red-700 border-red-200">{student.backlogCount} backlog{student.backlogCount > 1 ? 's' : ''}</Badge>
@@ -123,7 +164,7 @@ export default function AdminStudents() {
                           <GraduationCap className="h-3.5 w-3.5 mr-1" /> Placed
                         </Badge>
                       ) : (
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-600 border-slate-200">
+                        <Badge variant="secondary" className="bg-muted text-muted-foreground border-border">
                           <Clock className="h-3.5 w-3.5 mr-1" /> Seeking
                         </Badge>
                       )}

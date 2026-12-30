@@ -41,10 +41,10 @@ export default function NotificationsList() {
   const unreadCount = notifications?.filter((n: any) => !n.isRead).length || 0;
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <div className="space-y-8 animate-fade-in">
       <PageHeader 
         title="Notifications" 
-        description="Stay updated on your placement activities."
+        description="Status changes, new drives and announcements."
       >
         {unreadCount > 0 && (
           <Button 
@@ -88,7 +88,7 @@ export default function NotificationsList() {
                       </span>
                     </div>
                     <p className={`text-sm mt-2 ${notification.isRead ? 'text-muted-foreground' : 'text-foreground/90'}`}>
-                      {notification.message}
+                      {notification.body}
                     </p>
                     
                     {!notification.isRead && (

@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import prisma from "../../lib/prisma";
 import { RegisterStudentData, LoginData, InviteAdminData } from "shared-types";
@@ -53,6 +54,15 @@ export class AuthService {
     return { token, user: { id: user.id, email: user.email, role: user.role, name } };
   }
 
+  static async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      throw new Error("Current password is incorrect");
+    }
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+  }
+
   static async inviteAdmin(data: InviteAdminData) {
     const email = data.email.trim().toLowerCase();
     const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -61,7 +71,7 @@ export class AuthService {
     }
 
     // Generate a random temporary password
-    const tempPassword = Math.random().toString(36).slice(-8);
+    const tempPassword = randomBytes(9).toString("base64url");
     const passwordHash = await bcrypt.hash(tempPassword, 10);
 
     const user = await prisma.user.create({

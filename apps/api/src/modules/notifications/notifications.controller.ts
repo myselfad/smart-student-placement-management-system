@@ -8,8 +8,13 @@ export class NotificationsController {
     res.json(notifications);
   }
 
+  static async getUnreadCount(req: AuthRequest, res: Response) {
+    res.json({ count: await NotificationsService.countUnread(req.user!.id) });
+  }
+
   static async markAsRead(req: AuthRequest, res: Response) {
-    await NotificationsService.markAsRead(req.params.id as string, req.user!.id);
+    const { count } = await NotificationsService.markAsRead(req.params.id as string, req.user!.id);
+    if (count === 0) return res.status(404).json({ error: { message: "Notification not found" } });
     res.json({ success: true });
   }
 

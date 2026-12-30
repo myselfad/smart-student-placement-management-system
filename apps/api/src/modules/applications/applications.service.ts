@@ -1,6 +1,7 @@
 import prisma from "../../lib/prisma";
 import { ApplicationStatus, Role } from "@prisma/client";
 import { EligibilityEngine } from "../eligibility/eligibility.engine";
+import { toDriveCriteria, toProfileSnapshot } from "../eligibility/eligibility.mapper";
 
 export class ApplicationsService {
   static async apply(userId: string, driveId: string) {
@@ -19,7 +20,7 @@ export class ApplicationsService {
     if (!profile) throw new Error("Student profile not found");
     if (!drive) throw new Error("Drive not found");
     if (drive.status !== "OPEN") throw new Error("Drive is not open for applications");
-    if (new Date() > drive.applicationDeadline) throw new Error("Applications closed on " + drive.applicationDeadline);
+    if (new Date() > drive.applicationDeadline) throw new Error("Applications closed on " + drive.applicationDeadline.toDateString());
 
     // 2. Check if already applied
     const existingApp = await prisma.application.findUnique({
@@ -34,23 +35,7 @@ export class ApplicationsService {
     }
 
     // 4. Evaluate eligibility server-side
-    const criteria = drive.eligibilityCriteria ? {
-      minCgpa: drive.eligibilityCriteria.minCgpa,
-      maxBacklogs: drive.eligibilityCriteria.maxBacklogs,
-      allowedBranches: drive.eligibilityCriteria.allowedBranches,
-      allowedGraduationYears: drive.eligibilityCriteria.allowedGraduationYears,
-      requiredSkills: drive.requiredSkills.map(rs => rs.skill.name)
-    } : null;
-
-    const profileSnapshot = {
-      cgpa: profile.cgpa,
-      branch: profile.branch,
-      backlogCount: profile.backlogCount,
-      graduationYear: profile.graduationYear,
-      skills: profile.studentSkills.map(s => s.skill.name)
-    };
-
-    const eligibility = EligibilityEngine.evaluate(profileSnapshot, criteria);
+    const eligibility = EligibilityEngine.evaluate(toProfileSnapshot(profile), toDriveCriteria(drive));
     if (!eligibility.isEligible) {
       throw new Error("You are not eligible for this drive");
     }
@@ -140,6 +125,7 @@ export class ApplicationsService {
         include: { studentProfile: true, drive: { include: { company: true } } },
       });
       if (!app) throw new Error("Application not found");
+      if (app.status === toStatus) return app; // nothing changed, so don't notify the student again
 
       const label = toStatus.replace(/_/g, " ").toLowerCase();
       await tx.notification.create({
@@ -152,9 +138,6 @@ export class ApplicationsService {
           relatedEntityId: app.id,
         },
       });
-
-      // Validate transitions based on BR-6 (Simplified for MVP, allowing Admin flexibility but normally constrained)
-      // Terminal states check could go here
 
       await tx.applicationStatusHistory.create({
         data: {

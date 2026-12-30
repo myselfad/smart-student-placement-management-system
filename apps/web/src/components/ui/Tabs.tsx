@@ -24,7 +24,7 @@ export function Tabs({ defaultValue, className, children }: TabsProps) {
 
 export function TabsList({ className, children, activeTab, setActiveTab }: any) {
   return (
-    <div className={cn("inline-flex h-12 items-center justify-center rounded-lg bg-black/40 p-1 text-gray-400 border border-white/10 shadow-inner backdrop-blur-sm", className)}>
+    <div className={cn("inline-flex h-12 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground", className)}>
       {React.Children.map(children, (child) => {
         if (React.isValidElement(child)) {
           return React.cloneElement(child, { activeTab, setActiveTab } as any);
@@ -40,10 +40,11 @@ export function TabsTrigger({ value, className, children, activeTab, setActiveTa
   return (
     <button
       type="button"
+      aria-pressed={isActive}
       onClick={() => setActiveTab(value)}
       className={cn(
         "inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
-        isActive ? "bg-white text-black shadow-sm" : "hover:text-white hover:bg-white/10",
+        isActive ? "bg-card text-foreground shadow-sm" : "hover:text-foreground",
         className
       )}
     >

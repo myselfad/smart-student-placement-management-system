@@ -32,7 +32,7 @@ export function StatCard({ title, value, icon, trend, accent = 'blue', className
       whileHover={{ y: -2, boxShadow: '0 8px 24px rgba(0,0,0,0.09)' }}
       transition={{ type: 'spring', stiffness: 400, damping: 30 }}
       className={cn(
-        'bg-white rounded-xl border border-slate-200 p-5 shadow-sm relative overflow-hidden',
+        'bg-card rounded-xl border border-border p-5 shadow-sm relative overflow-hidden',
         className
       )}
     >
@@ -40,7 +40,7 @@ export function StatCard({ title, value, icon, trend, accent = 'blue', className
       <div className={cn('absolute top-0 left-0 right-0 h-[3px]', colors.bar)} />
 
       <div className="flex items-start justify-between mb-3">
-        <p className="text-sm font-medium text-slate-500">{title}</p>
+        <p className="text-sm font-medium text-muted-foreground">{title}</p>
         {icon && (
           <div className={cn('p-2 rounded-lg flex-shrink-0', colors.bg)}>
             <span className={cn('block', colors.icon)}>{icon}</span>
@@ -48,7 +48,7 @@ export function StatCard({ title, value, icon, trend, accent = 'blue', className
         )}
       </div>
 
-      <div className="text-[28px] font-bold tracking-tight text-slate-900 tabular-nums leading-none">
+      <div className="text-[28px] font-bold tracking-tight text-foreground tabular-nums leading-none">
         {value}
       </div>
 
@@ -59,7 +59,7 @@ export function StatCard({ title, value, icon, trend, accent = 'blue', className
         )}>
           {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
           <span>{isPositive ? '+' : ''}{trend.value}%</span>
-          <span className="text-slate-400 font-normal">{trend.label}</span>
+          <span className="text-muted-foreground font-normal">{trend.label}</span>
         </div>
       )}
     </motion.div>

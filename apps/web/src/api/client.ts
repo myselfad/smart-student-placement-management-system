@@ -23,7 +23,8 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    // A wrong password on the login form is also a 401; only expired sessions should redirect
+    if (error.response?.status === 401 && useAuthStore.getState().token) {
       useAuthStore.getState().logout();
       window.location.href = '/login';
     }

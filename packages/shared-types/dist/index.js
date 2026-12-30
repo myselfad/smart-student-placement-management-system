@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CreateAnnouncementSchema = exports.UpdateApplicationStatusSchema = exports.UpdateDriveStatusSchema = exports.CreateDriveSchema = exports.UpdateProfileSchema = exports.InviteAdminSchema = exports.LoginSchema = exports.RegisterStudentSchema = exports.ApplicationStatusEnum = exports.DriveStatusEnum = exports.RoleEnum = void 0;
+exports.CreateAnnouncementSchema = exports.UpdateApplicationStatusSchema = exports.UpdateDriveStatusSchema = exports.CreateDriveSchema = exports.UpdateProfileSchema = exports.CreateCompanySchema = exports.ChangePasswordSchema = exports.InviteAdminSchema = exports.LoginSchema = exports.RegisterStudentSchema = exports.ApplicationStatusEnum = exports.DriveStatusEnum = exports.RoleEnum = void 0;
 const zod_1 = require("zod");
 // --- Enums ---
 exports.RoleEnum = zod_1.z.enum(["STUDENT", "ADMIN", "SUPER_ADMIN", "EDITOR"]);
@@ -27,6 +27,16 @@ exports.LoginSchema = zod_1.z.object({
 exports.InviteAdminSchema = zod_1.z.object({
     email: zod_1.z.string().email(),
     role: zod_1.z.enum(["ADMIN", "SUPER_ADMIN", "EDITOR"]),
+});
+exports.ChangePasswordSchema = zod_1.z.object({
+    currentPassword: zod_1.z.string().min(1, "Current password is required"),
+    newPassword: zod_1.z.string().min(8, "Password must be at least 8 characters long"),
+});
+// --- Company Schemas ---
+exports.CreateCompanySchema = zod_1.z.object({
+    name: zod_1.z.string().trim().min(2, "Company name is required"),
+    industry: zod_1.z.string().trim().optional(),
+    description: zod_1.z.string().trim().optional(),
 });
 // --- Profile Schemas ---
 exports.UpdateProfileSchema = zod_1.z.object({

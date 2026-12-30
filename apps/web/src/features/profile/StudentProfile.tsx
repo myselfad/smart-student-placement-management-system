@@ -103,7 +103,7 @@ export default function StudentProfile() {
   const completionPct = profile?.profileCompletionPct || 0;
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <div className="space-y-8 animate-fade-in">
       <PageHeader 
         title="My Profile" 
         description="Manage your academic details and resume."
@@ -323,7 +323,7 @@ export default function StudentProfile() {
 
             <div className="pt-2">
               <label className="block w-full cursor-pointer">
-                <div className="w-full h-10 px-4 py-2 inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors border border-input bg-white/50 backdrop-blur-md hover:bg-accent hover:text-accent-foreground dark:bg-slate-900/50">
+                <div className="w-full h-10 px-4 py-2 inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors border border-input bg-card hover:bg-accent hover:text-accent-foreground">
                   {uploading ? 'Uploading...' : (currentResume ? 'Replace Resume' : 'Upload Resume')}
                 </div>
                 <input type="file" className="hidden" accept=".pdf,.doc,.docx" onChange={handleFileChange} disabled={uploading} />

@@ -29,3 +29,16 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+# Build cache
+.turbo/
+*.tsbuildinfo
+
+# Editor and agent helper files
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
+
+# Local resume uploads
+apps/api/uploads/

@@ -1,20 +1,26 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { Plus, Users, Building, Search } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Input } from '../../components/ui/Input';
 import Loader from '../../components/Loader';
+import ErrorState from '../../components/ErrorState';
+import { DRIVE_STATUSES, deadlineInfo, errorMessage, formatDate } from '../../lib/status';
+import CreateDriveModal from './CreateDriveModal';
 
 export default function AdminDrives() {
   const [search, setSearch] = useState('');
 
-  const { data: drives, isLoading } = useQuery({
+  const [params, setParams] = useSearchParams();
+  const queryClient = useQueryClient();
+
+  const { data: drives, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin-drives'],
     queryFn: async () => {
       const res = await apiClient.get('/drives');
@@ -22,15 +28,26 @@ export default function AdminDrives() {
     }
   });
 
+  const updateStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => apiClient.patch(`/drives/${id}/status`, { status }),
+    onSuccess: (_res, { status }) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-drives'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      toast.success(status === 'OPEN' ? 'Drive opened. Students have been notified.' : 'Drive status updated');
+    },
+    onError: (err) => toast.error(errorMessage(err, 'The status could not be updated')),
+  });
+
   const filtered = (drives || []).filter((d: any) => {
     const q = search.toLowerCase();
     return !q || d.title?.toLowerCase().includes(q) || d.company?.name?.toLowerCase().includes(q);
   });
 
-  if (isLoading) return <Loader text="Loading drives..." />;
+  if (isLoading) return <Loader text="Loading drives…" />;
+  if (isError) return <ErrorState onRetry={refetch} />;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Placement Drives"
         description="Manage and track campus recruitment opportunities."
@@ -44,8 +61,8 @@ export default function AdminDrives() {
             className="pl-9 w-52"
           />
         </div>
-        <Button className="gap-2" disabled>
-          <Plus className="w-4 h-4" /> Create Drive
+        <Button className="gap-2" onClick={() => setParams({ create: '1' })}>
+          <Plus className="w-4 h-4" /> Create drive
         </Button>
       </PageHeader>
 
@@ -91,12 +108,21 @@ export default function AdminDrives() {
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">{drive.compensation || '—'}</TableCell>
                 <TableCell className="text-sm text-muted-foreground">
-                  {new Date(drive.applicationDeadline).toLocaleDateString()}
+                  {formatDate(drive.applicationDeadline)}
+                  {drive.status === 'OPEN' && deadlineInfo(drive.applicationDeadline).closed && (
+                    <div className="text-xs font-medium text-destructive">Deadline passed</div>
+                  )}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={drive.status === 'OPEN' ? 'success' : 'secondary'}>
-                    {drive.status}
-                  </Badge>
+                  <select
+                    aria-label={`Status of ${drive.title}`}
+                    value={drive.status}
+                    disabled={updateStatus.isPending}
+                    onChange={(e) => updateStatus.mutate({ id: drive.id, status: e.target.value })}
+                    className="h-8 rounded-lg border border-input bg-card px-2 text-sm font-medium"
+                  >
+                    {DRIVE_STATUSES.map((s) => <option key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</option>)}
+                  </select>
                 </TableCell>
                 <TableCell className="text-center">
                   <div className="flex items-center justify-center gap-1.5 text-sm font-medium">
@@ -116,6 +142,7 @@ export default function AdminDrives() {
           </TableBody>
         </Table>
       )}
+      {params.has('create') && <CreateDriveModal onClose={() => setParams({}, { replace: true })} />}
     </div>
   );
 }

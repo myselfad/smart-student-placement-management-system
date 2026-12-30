@@ -18,6 +18,12 @@ export const errorHandler = (
     ...(isProduction ? {} : { stack: err.stack }),
   }));
 
+  // Bad input caught by Express itself (malformed JSON, body too large)
+  const status = (err as Error & { status?: number }).status;
+  if (status && status >= 400 && status < 500) {
+    return res.status(status).json({ error: { code: "BAD_REQUEST", message: "The request could not be read." } });
+  }
+
   // Sanitize Prisma errors so they don't expose schema details
   let message = "An unexpected error occurred. Please try again.";
   let code = "INTERNAL_SERVER_ERROR";

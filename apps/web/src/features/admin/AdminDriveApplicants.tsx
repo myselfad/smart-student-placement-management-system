@@ -1,63 +1,49 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import Loader from '../../components/Loader';
-import { ArrowLeft, Users } from 'lucide-react';
-
-const STATUS_OPTIONS = [
-  { value: 'APPLIED', label: 'Applied' },
-  { value: 'SHORTLISTED', label: 'Shortlisted' },
-  { value: 'ASSESSMENT', label: 'Assessment' },
-  { value: 'TECHNICAL_INTERVIEW', label: 'Technical Interview' },
-  { value: 'HR_INTERVIEW', label: 'HR Interview' },
-  { value: 'SELECTED', label: 'Selected' },
-  { value: 'REJECTED', label: 'Rejected' },
-];
-
-function getVariant(status: string): 'default' | 'secondary' | 'success' | 'warning' | 'destructive' | 'outline' {
-  if (status === 'SELECTED') return 'success';
-  if (status === 'REJECTED') return 'destructive';
-  if (['SHORTLISTED', 'ASSESSMENT', 'TECHNICAL_INTERVIEW', 'HR_INTERVIEW'].includes(status)) return 'warning';
-  return 'secondary';
-}
+import ErrorState from '../../components/ErrorState';
+import { Button } from '../../components/ui/Button';
+import { ArrowLeft, Download, Users } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { downloadCsv } from '../../lib/csv';
+import { APPLICATION_STATUSES, errorMessage, formatDate, statusLabel, statusVariant } from '../../lib/status';
+import { useAuthStore } from '../../store/useAuthStore';
 
 export default function AdminDriveApplicants() {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [selectedStatus, setSelectedStatus] = useState<Record<string, string>>({});
+  const canDecide = useAuthStore((s) => s.user?.role) !== 'EDITOR';
 
-  const { data: applications, isLoading } = useQuery({
+  const { data: applications, isLoading, isError, refetch } = useQuery({
     queryKey: ['drive-applications', id],
     queryFn: async () => {
-      const res = await apiClient.get(`/drives/${id}/applications`).catch(() => ({ data: [] }));
+      const res = await apiClient.get(`/drives/${id}/applications`);
       return res.data;
     }
   });
 
   const updateStatus = useMutation({
     mutationFn: async ({ appId, status }: { appId: string; status: string }) => {
-      await apiClient.patch(`/applications/${appId}/status`, { status, note: 'Admin updated status' });
+      await apiClient.patch(`/applications/${appId}/status`, { status });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['drive-applications', id] });
-    }
+      for (const key of ['drive-applications', 'admin-applications', 'admin-students', 'admin-dashboard']) queryClient.invalidateQueries({ queryKey: [key] });
+      toast.success('Stage updated. The student has been notified.');
+    },
+    onError: (err) => toast.error(errorMessage(err, 'The stage could not be updated')),
   });
 
-  const handleStatusChange = (appId: string, newStatus: string) => {
-    setSelectedStatus(prev => ({ ...prev, [appId]: newStatus }));
-    updateStatus.mutate({ appId, status: newStatus });
-  };
-
-  if (isLoading) return <Loader text="Loading applicants..." />;
+  if (isLoading) return <Loader text="Loading applicants…" />;
+  if (isError) return <ErrorState onRetry={refetch} />;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6 animate-fade-in">
       <Link
         to="/admin/drives"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
@@ -68,7 +54,27 @@ export default function AdminDriveApplicants() {
       <PageHeader
         title="Manage Applicants"
         description="Review and update student application stages for this drive."
-      />
+      >
+        {applications?.length > 0 && (
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={() => downloadCsv('applicants', applications as any[], [
+              ['Name', (a) => a.studentProfile?.fullName],
+              ['Email', (a) => a.studentProfile?.user?.email],
+              ['Phone', (a) => a.studentProfile?.phone],
+              ['Branch', (a) => a.studentProfile?.branch],
+              ['CGPA', (a) => a.studentProfile?.cgpa],
+              ['Skills', (a) => a.studentProfile?.studentSkills?.map((s: any) => s.skill.name).join(', ')],
+              ['Stage', (a) => statusLabel(a.status)],
+              ['Applied on', (a) => formatDate(a.appliedAt)],
+              ['Resume', (a) => a.resume?.fileUrl],
+            ])}
+          >
+            <Download className="h-4 w-4" /> Export CSV
+          </Button>
+        )}
+      </PageHeader>
 
       {!applications || applications.length === 0 ? (
         <EmptyState
@@ -93,7 +99,7 @@ export default function AdminDriveApplicants() {
                 ? app.studentProfile.fullName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
                 : 'ST';
               return (
-                <TableRow key={app.id} className="hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => navigate(`/admin/students/${app.studentProfileId}`)}>
+                <TableRow key={app.id} className="hover:bg-muted/50 transition-colors cursor-pointer" onClick={() => navigate(`/admin/students/${app.studentProfileId}`)}>
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary/20 to-[hsl(196,100%,47%)]/20 flex items-center justify-center text-primary text-xs font-semibold flex-shrink-0">
@@ -111,22 +117,23 @@ export default function AdminDriveApplicants() {
                     )}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {new Date(app.appliedAt).toLocaleDateString()}
+                    {formatDate(app.appliedAt)}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={getVariant(app.status)}>
-                      {app.status?.replace(/_/g, ' ')}
+                    <Badge variant={statusVariant(app.status)}>
+                      {statusLabel(app.status)}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <select
-                      className="h-9 w-44 rounded-lg border border-input bg-white/70 dark:bg-white/5 backdrop-blur-sm px-3 py-1 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/60"
-                      value={selectedStatus[app.id] || app.status}
+                      className="h-9 w-44 rounded-lg border border-input bg-card px-3 py-1 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/60"
+                      aria-label={`Stage for ${app.studentProfile?.fullName}`}
+                      value={app.status}
                       onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleStatusChange(app.id, e.target.value)}
-                      disabled={updateStatus.isPending}
+                      onChange={(e) => updateStatus.mutate({ appId: app.id, status: e.target.value })}
+                      disabled={!canDecide || updateStatus.isPending}
                     >
-                      {STATUS_OPTIONS.map(opt => (
+                      {APPLICATION_STATUSES.map(opt => (
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                       ))}
                     </select>

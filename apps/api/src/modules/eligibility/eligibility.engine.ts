@@ -98,7 +98,9 @@ export class EligibilityEngine {
     // Skills Rule
     if (criteria.requiredSkills && criteria.requiredSkills.length > 0) {
       const studentSkills = profile.skills || [];
-      const missingSkills = criteria.requiredSkills.filter(s => !studentSkills.includes(s));
+      // "react" and "React " are the same skill
+      const known = new Set(studentSkills.map(s => s.trim().toLowerCase()));
+      const missingSkills = criteria.requiredSkills.filter(s => !known.has(s.trim().toLowerCase()));
       const isMet = missingSkills.length === 0;
       
       results.push({

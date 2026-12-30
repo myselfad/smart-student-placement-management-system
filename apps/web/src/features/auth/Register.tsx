@@ -45,7 +45,7 @@ export default function Register() {
     <div className="w-full bg-black/60 backdrop-blur-md border border-white/10 rounded-xl shadow-2xl overflow-hidden p-8 sm:p-12">
       <div className="flex flex-col items-start w-full mb-8">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-md bg-blue-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-md bg-[#0a66c2] flex items-center justify-center">
             <GraduationCap className="text-white w-6 h-6" />
           </div>
           <h1 className="text-3xl font-bold text-white tracking-tight">SSPMS</h1>
@@ -56,9 +56,10 @@ export default function Register() {
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5 w-full">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-gray-300 ml-1">Full Name</label>
+          <label htmlFor="full" className="text-sm font-medium text-gray-300 ml-1">Full Name</label>
           <input
             type="text"
+            id="full"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             className="w-full h-14 bg-[#333333] bg-opacity-70 text-white rounded-lg px-4 border border-transparent focus:border-blue-500 focus:bg-[#454545] outline-none transition-all placeholder:text-gray-500"
@@ -69,9 +70,10 @@ export default function Register() {
         </div>
 
         <div className="space-y-2">
-          <label className="text-sm font-medium text-gray-300 ml-1">Email</label>
+          <label htmlFor="email" className="text-sm font-medium text-gray-300 ml-1">Email</label>
           <input
             type="email"
+            id="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full h-14 bg-[#333333] bg-opacity-70 text-white rounded-lg px-4 border border-transparent focus:border-blue-500 focus:bg-[#454545] outline-none transition-all placeholder:text-gray-500"
@@ -82,10 +84,11 @@ export default function Register() {
         </div>
 
         <div className="space-y-2">
-          <label className="text-sm font-medium text-gray-300 ml-1">Password</label>
+          <label htmlFor="password" className="text-sm font-medium text-gray-300 ml-1">Password</label>
           <div className="relative">
             <input
               type={showPassword ? 'text' : 'password'}
+              id="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full h-14 bg-[#333333] bg-opacity-70 text-white rounded-lg px-4 pr-12 border border-transparent focus:border-blue-500 focus:bg-[#454545] outline-none transition-all placeholder:text-gray-500"
@@ -97,6 +100,7 @@ export default function Register() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
               className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors"
             >
               {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -107,7 +111,7 @@ export default function Register() {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full h-14 mt-4 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-lg transition-all active:scale-[0.98] disabled:opacity-70 disabled:active:scale-100 flex items-center justify-center text-lg"
+          className="w-full h-14 mt-4 bg-[#0a66c2] hover:bg-[#0b75de] text-white font-semibold rounded-lg transition-all active:scale-[0.98] disabled:opacity-70 disabled:active:scale-100 flex items-center justify-center text-lg"
         >
           {isLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : 'Create Account'}
         </button>

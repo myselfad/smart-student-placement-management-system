@@ -19,9 +19,14 @@ export class NotificationsService {
     });
   }
 
+  static async countUnread(recipientId: string) {
+    return prisma.notification.count({ where: { recipientId, isRead: false } });
+  }
+
   static async markAsRead(id: string, recipientId: string) {
-    return prisma.notification.update({
-      where: { id }, // In MVP we can assume id is correct, or we can use a composite unique if available
+    // Scoped to the recipient so nobody can touch another user's notifications
+    return prisma.notification.updateMany({
+      where: { id, recipientId },
       data: { isRead: true }
     });
   }

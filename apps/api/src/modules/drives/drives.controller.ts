@@ -1,18 +1,27 @@
 import { Request, Response } from "express";
 import { DrivesService } from "./drives.service";
 import { AuthRequest } from "../../middleware/auth";
+import { DriveStatus } from "@prisma/client";
 
 export class DrivesController {
   static async getAll(req: AuthRequest, res: Response) {
-    let status = req.query.status as string | undefined;
+    const status = req.query.status as string | undefined;
     // Students only ever see open drives
-    if (req.user?.role === "STUDENT") status = "OPEN";
+    if (req.user?.role === "STUDENT") {
+      return res.json(await DrivesService.getOpenForStudent(req.user.id));
+    }
+    if (status && !(status in DriveStatus)) {
+      return res.status(400).json({ error: { message: "Unknown drive status" } });
+    }
     res.json(await DrivesService.getAll(status));
   }
 
-  static async getById(req: Request, res: Response) {
+  static async getById(req: AuthRequest, res: Response) {
     try {
-      res.json(await DrivesService.getById(req.params.id as string));
+      const drive = await DrivesService.getById(req.params.id as string);
+      // Drafts are only visible to staff
+      if (req.user?.role === "STUDENT" && drive.status === "DRAFT") throw new Error("Drive not found");
+      res.json(drive);
     } catch (error: any) {
       res.status(404).json({ error: { message: error.message } });
     }

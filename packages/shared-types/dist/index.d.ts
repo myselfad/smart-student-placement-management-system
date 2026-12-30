@@ -41,6 +41,31 @@ export declare const InviteAdminSchema: z.ZodObject<{
     role: "ADMIN" | "SUPER_ADMIN" | "EDITOR";
 }>;
 export type InviteAdminData = z.infer<typeof InviteAdminSchema>;
+export declare const ChangePasswordSchema: z.ZodObject<{
+    currentPassword: z.ZodString;
+    newPassword: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    currentPassword: string;
+    newPassword: string;
+}, {
+    currentPassword: string;
+    newPassword: string;
+}>;
+export type ChangePasswordData = z.infer<typeof ChangePasswordSchema>;
+export declare const CreateCompanySchema: z.ZodObject<{
+    name: z.ZodString;
+    industry: z.ZodOptional<z.ZodString>;
+    description: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    name: string;
+    industry?: string | undefined;
+    description?: string | undefined;
+}, {
+    name: string;
+    industry?: string | undefined;
+    description?: string | undefined;
+}>;
+export type CreateCompanyData = z.infer<typeof CreateCompanySchema>;
 export declare const UpdateProfileSchema: z.ZodObject<{
     fullName: z.ZodOptional<z.ZodString>;
     phone: z.ZodOptional<z.ZodString>;
@@ -87,9 +112,9 @@ export declare const CreateDriveSchema: z.ZodObject<{
     allowedGraduationYears: z.ZodArray<z.ZodNumber, "many">;
     requiredSkills: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
 }, "strip", z.ZodTypeAny, {
+    description: string;
     companyId: string;
     title: string;
-    description: string;
     location: string;
     compensation: string;
     jobType: string;
@@ -103,9 +128,9 @@ export declare const CreateDriveSchema: z.ZodObject<{
     maxBacklogs?: number | undefined;
     requiredSkills?: string[] | undefined;
 }, {
+    description: string;
     companyId: string;
     title: string;
-    description: string;
     location: string;
     compensation: string;
     jobType: string;

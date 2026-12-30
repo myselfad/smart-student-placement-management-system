@@ -4,7 +4,13 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>web</title>
+    <meta name="description" content="Smart Student Placement Management System: placement drives, eligibility checks and application tracking for colleges." />
+    <title>SSPMS | Student Placement Portal</title>
+    <script>
+      // Set the theme before first paint so dark mode does not flash white
+      if ((localStorage.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark")
+        document.documentElement.classList.add("dark");
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -12,11 +12,11 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, description, action, className }: EmptyStateProps) {
   return (
     <div className={cn(
-      "flex flex-col items-center justify-center py-16 px-8 text-center glass-card rounded-xl border-dashed",
+      "flex flex-col items-center justify-center py-16 px-8 text-center bg-card border border-border rounded-xl border-dashed",
       className
     )}>
       {icon && (
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/10 to-[hsl(196,100%,47%)]/10 flex items-center justify-center text-primary/50 mb-5 ring-1 ring-primary/10">
+        <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-5 ring-1 ring-primary/10">
           {icon}
         </div>
       )}

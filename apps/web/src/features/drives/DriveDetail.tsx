@@ -1,4 +1,4 @@
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { CheckCircle2, XCircle, Clock, Building, ArrowLeft } from 'lucide-react';
@@ -7,10 +7,12 @@ import Loader from '../../components/Loader';
 import toast from 'react-hot-toast';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { deadlineInfo } from '../../lib/status';
 
 export default function DriveDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [applyError, setApplyError] = useState('');
 
   const { data: drive, isLoading: driveLoading } = useQuery({
@@ -29,6 +31,12 @@ export default function DriveDetail() {
     }
   });
 
+  const { data: applications } = useQuery({
+    queryKey: ['applications'],
+    queryFn: async () => (await apiClient.get('/applications/me')).data as { driveId: string }[],
+  });
+  const hasApplied = !!applications?.some((a) => a.driveId === id);
+
   const applyMutation = useMutation({
     mutationFn: async () => {
       setApplyError('');
@@ -36,7 +44,8 @@ export default function DriveDetail() {
       return res.data;
     },
     onSuccess: () => {
-      toast.success('Successfully applied to the drive!');
+      for (const key of ['applications', 'drives', 'student-dashboard']) queryClient.invalidateQueries({ queryKey: [key] });
+      toast.success('Application submitted');
       navigate('/student/applications');
     },
     onError: (err: any) => {
@@ -49,18 +58,19 @@ export default function DriveDetail() {
   if (driveLoading || eligibilityLoading) return <Loader text="Loading details..." />;
   if (!drive) return <div className="p-8 text-center text-muted-foreground">Drive not found.</div>;
 
+  const closed = drive.status !== 'OPEN' || deadlineInfo(drive.applicationDeadline).closed;
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6 animate-fade-in">
       <Link to="/student/opportunities" className="inline-flex items-center text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
         <ArrowLeft className="mr-2 h-4 w-4" /> Back to Opportunities
       </Link>
 
       <Card className="overflow-hidden border-t-4 border-t-primary relative">
-        <div className="absolute top-[-20%] right-[-10%] w-[50%] h-[50%] bg-primary/5 blur-3xl rounded-full pointer-events-none" />
         <CardContent className="p-8 md:p-10 relative">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
             <div>
-              <h1 className="text-4xl font-bold tracking-tight bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-transparent mb-3">{drive.title}</h1>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-3">{drive.title}</h1>
               <div className="flex items-center gap-2 text-muted-foreground text-lg font-medium">
                 <Building className="w-5 h-5 text-primary" /> {drive.company?.name}
               </div>
@@ -94,7 +104,7 @@ export default function DriveDetail() {
                   <div className={`mt-0.5 rounded-full w-4 h-4 flex items-center justify-center border ${c.isMet ? 'border-emerald-500/30' : 'border-destructive/30'}`}>
                      {c.isMet ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
                   </div>
-                  {c.message}
+                  {c.message.replace(/^[✓✕]\s*/, '')}
                 </li>
               ))}
             </ul>
@@ -141,10 +151,10 @@ export default function DriveDetail() {
             <Button
               size="lg"
               onClick={() => applyMutation.mutate()}
-              disabled={!eligibility?.isEligible || applyMutation.isPending || drive.status !== 'OPEN'}
+              disabled={!eligibility?.isEligible || applyMutation.isPending || closed || hasApplied}
               className="w-full max-w-md h-14 text-base"
             >
-              {applyMutation.isPending ? 'Submitting Application...' : 'Apply Now'}
+              {hasApplied ? 'You have applied' : closed ? 'Applications are closed' : applyMutation.isPending ? 'Submitting…' : 'Apply now'}
             </Button>
           </div>
         </CardContent>

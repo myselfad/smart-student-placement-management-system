@@ -1,6 +1,8 @@
 import prisma from "../../lib/prisma";
 import { CreateDriveData } from "shared-types";
 import { DriveStatus } from "@prisma/client";
+import { EligibilityEngine } from "../eligibility/eligibility.engine";
+import { profileEligibilityInclude, toDriveCriteria, toProfileSnapshot } from "../eligibility/eligibility.mapper";
 
 const driveInclude = {
   company: true,
@@ -35,6 +37,29 @@ export class DrivesService {
     });
   }
 
+  /** Open drives, each marked with whether this student qualifies and has already applied. */
+  static async getOpenForStudent(userId: string) {
+    const [drives, profile] = await Promise.all([
+      prisma.placementDrive.findMany({
+        where: { status: "OPEN" },
+        include: driveInclude,
+        orderBy: { applicationDeadline: "asc" },
+      }),
+      prisma.studentProfile.findUnique({
+        where: { userId },
+        include: { ...profileEligibilityInclude, applications: { select: { driveId: true } } },
+      }),
+    ]);
+    const applied = new Set(profile?.applications.map((a) => a.driveId));
+    return drives.map((drive) => ({
+      ...drive,
+      hasApplied: applied.has(drive.id),
+      isEligible: profile
+        ? EligibilityEngine.evaluate(toProfileSnapshot(profile), toDriveCriteria(drive)).isEligible
+        : false,
+    }));
+  }
+
   static async getById(id: string) {
     const drive = await prisma.placementDrive.findUnique({ where: { id }, include: driveInclude });
     if (!drive) throw new Error("Drive not found");
@@ -47,6 +72,10 @@ export class DrivesService {
       openings, applicationDeadline, selectionProcess, status,
       minCgpa, maxBacklogs, allowedBranches, allowedGraduationYears, requiredSkills,
     } = data;
+
+    if (new Date(applicationDeadline) <= new Date()) throw new Error("Application deadline must be in the future");
+    const company = await prisma.company.findUnique({ where: { id: companyId } });
+    if (!company || company.isArchived) throw new Error("Company not found");
 
     const skillNames = Array.from(new Set((requiredSkills ?? []).map((s) => s.trim()).filter(Boolean)));
     const skills = await Promise.all(

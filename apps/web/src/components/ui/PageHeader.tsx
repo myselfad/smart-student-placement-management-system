@@ -12,13 +12,13 @@ export function PageHeader({ title, description, children, className }: PageHead
   return (
     <div className={cn("flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6", className)}>
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">{title}</h1>
+        <h1 className="text-xl font-bold tracking-tight text-foreground">{title}</h1>
         {description && (
-          <p className="text-sm text-slate-500 mt-0.5">{description}</p>
+          <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
         )}
       </div>
       {children && (
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {children}
         </div>
       )}

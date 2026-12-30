@@ -3,7 +3,8 @@ import { create } from 'zustand';
 interface User {
   id: string;
   email: string;
-  role: 'STUDENT' | 'ADMIN' | 'SUPER_ADMIN';
+  name?: string;
+  role: 'STUDENT' | 'ADMIN' | 'SUPER_ADMIN' | 'EDITOR';
 }
 
 interface AuthState {

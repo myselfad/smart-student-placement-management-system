@@ -9,8 +9,9 @@ export class ApplicationsController {
       const app = await ApplicationsService.apply(req.user!.id, req.params.driveId as string);
       res.status(201).json(app);
     } catch (error: any) {
-      if (error.message === "You've already applied to this drive") {
-        return res.status(409).json({ error: { message: error.message } });
+      // P2002: two clicks raced past the check and hit the unique constraint
+      if (error.message === "You've already applied to this drive" || error.code === "P2002") {
+        return res.status(409).json({ error: { message: "You've already applied to this drive" } });
       }
       res.status(400).json({ error: { message: error.message } });
     }
@@ -22,7 +23,11 @@ export class ApplicationsController {
   }
 
   static async listAll(req: AuthRequest, res: Response) {
-    res.json(await ApplicationsService.listAll(req.query.status as string | undefined));
+    const status = req.query.status as string | undefined;
+    if (status && !(status in ApplicationStatus)) {
+      return res.status(400).json({ error: { message: "Unknown application status" } });
+    }
+    res.json(await ApplicationsService.listAll(status));
   }
 
   static async getById(req: AuthRequest, res: Response) {

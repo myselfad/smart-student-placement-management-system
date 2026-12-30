@@ -38,6 +38,20 @@ export const InviteAdminSchema = z.object({
 });
 export type InviteAdminData = z.infer<typeof InviteAdminSchema>;
 
+export const ChangePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: z.string().min(8, "Password must be at least 8 characters long"),
+});
+export type ChangePasswordData = z.infer<typeof ChangePasswordSchema>;
+
+// --- Company Schemas ---
+export const CreateCompanySchema = z.object({
+  name: z.string().trim().min(2, "Company name is required"),
+  industry: z.string().trim().optional(),
+  description: z.string().trim().optional(),
+});
+export type CreateCompanyData = z.infer<typeof CreateCompanySchema>;
+
 // --- Profile Schemas ---
 export const UpdateProfileSchema = z.object({
   fullName: z.string().optional(),

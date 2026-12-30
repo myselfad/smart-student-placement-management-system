@@ -40,6 +40,14 @@ const COMPANIES = [
   { name: 'Cognizant', industry: 'IT Services', desc: 'Information technology, consulting.' }
 ];
 
+/** End of the day, n days from today. */
+function daysFromNow(n: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  d.setHours(23, 59, 59, 0);
+  return d;
+}
+
 async function main() {
   console.log('🌱 Starting database seed...');
   const adminEmail = (process.env.ADMIN_INITIAL_EMAIL || 'admin@sspms.edu').trim().toLowerCase();
@@ -48,6 +56,10 @@ async function main() {
   const defaultPassword = await bcrypt.hash(process.env.DEMO_STUDENT_PASSWORD || 'Student@123', 10);
   const adminPassword = await bcrypt.hash(rawAdminPassword, 10);
   const editorPassword = await bcrypt.hash(process.env.DEMO_EDITOR_PASSWORD || 'Editor@123', 10);
+
+  if (process.env.NODE_ENV === 'production' && !process.env.ADMIN_INITIAL_PASSWORD) {
+    console.warn('⚠️  Seeding with the public demo passwords. Set ADMIN_INITIAL_PASSWORD, DEMO_EDITOR_PASSWORD and DEMO_STUDENT_PASSWORD.');
+  }
 
   // 1. Create Admins
   const admin = await prisma.user.upsert({
@@ -154,7 +166,7 @@ async function main() {
     }
   }
 
-  // 5. Create or Update Drives (Future December 2026 dates & diverse combinations)
+  // 5. Create or Update Drives (deadlines are relative, so a fresh seed is always usable)
   const drivesData = [
     {
       companyName: 'TechNova',
@@ -164,7 +176,7 @@ async function main() {
       location: 'Bangalore / Hybrid',
       openings: 5,
       status: DriveStatus.OPEN,
-      deadline: new Date('2026-12-28T23:59:59Z'),
+      deadline: daysFromNow(28),
       minCgpa: 8.5,
       maxBacklogs: 0,
       branches: ['Computer Science', 'Information Technology'],
@@ -179,7 +191,7 @@ async function main() {
       location: 'Hyderabad / Pune',
       openings: 8,
       status: DriveStatus.OPEN,
-      deadline: new Date('2026-12-20T23:59:59Z'),
+      deadline: daysFromNow(20),
       minCgpa: 7.5,
       maxBacklogs: 0,
       branches: ['Computer Science', 'Information Technology', 'Electronics'],
@@ -194,7 +206,7 @@ async function main() {
       location: 'Mumbai / Remote',
       openings: 4,
       status: DriveStatus.OPEN,
-      deadline: new Date('2026-12-24T23:59:59Z'),
+      deadline: daysFromNow(24),
       minCgpa: 7.0,
       maxBacklogs: 1,
       branches: ['Computer Science', 'Information Technology', 'Electronics'],
@@ -209,7 +221,7 @@ async function main() {
       location: 'Pan India',
       openings: 15,
       status: DriveStatus.OPEN,
-      deadline: new Date('2026-12-15T23:59:59Z'),
+      deadline: daysFromNow(15),
       minCgpa: 6.0,
       maxBacklogs: 2,
       branches: ['Computer Science', 'Information Technology', 'Electronics', 'Mechanical', 'Civil'],
@@ -224,7 +236,7 @@ async function main() {
       location: 'Chennai / Pune',
       openings: 12,
       status: DriveStatus.OPEN,
-      deadline: new Date('2026-12-18T23:59:59Z'),
+      deadline: daysFromNow(18),
       minCgpa: 6.5,
       maxBacklogs: 1,
       branches: ['Computer Science', 'Information Technology', 'Electronics'],
@@ -239,7 +251,7 @@ async function main() {
       location: 'Remote / Hybrid',
       openings: 10,
       status: DriveStatus.OPEN,
-      deadline: new Date('2026-12-22T23:59:59Z'),
+      deadline: daysFromNow(22),
       minCgpa: 6.5,
       maxBacklogs: 0,
       branches: ['Computer Science', 'Information Technology', 'Electronics'],
@@ -254,7 +266,7 @@ async function main() {
       location: 'Pan India',
       openings: 20,
       status: DriveStatus.OPEN,
-      deadline: new Date('2026-12-30T23:59:59Z'),
+      deadline: daysFromNow(30),
       minCgpa: 6.0,
       maxBacklogs: 1,
       branches: ['Computer Science', 'Information Technology', 'Electronics', 'Mechanical'],
@@ -269,7 +281,7 @@ async function main() {
       location: 'Mysore / Pune',
       openings: 30,
       status: DriveStatus.CLOSED,
-      deadline: new Date('2026-12-10T23:59:59Z'),
+      deadline: daysFromNow(-5),
       minCgpa: 6.5,
       maxBacklogs: 1,
       branches: ['Computer Science', 'Information Technology', 'Electronics'],
@@ -467,11 +479,7 @@ async function main() {
     }
   }
 
-  console.log('✅ Seeding complete!');
-
   console.log("✅ Seeding complete! Check .env.example for demo account emails.");
-
-
 }
 
 main()

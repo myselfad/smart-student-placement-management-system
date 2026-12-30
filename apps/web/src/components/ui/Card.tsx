@@ -7,7 +7,7 @@ const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElemen
     <div
       ref={ref}
       className={cn(
-        "rounded-xl bg-white border border-slate-200 shadow-sm",
+        "rounded-xl bg-card border border-border shadow-sm",
         className
       )}
       {...props}
@@ -22,7 +22,7 @@ const MotionCard = React.forwardRef<HTMLDivElement, HTMLMotionProps<"div"> & { c
       ref={ref}
       whileHover={{ y: -2, boxShadow: '0 8px 24px rgba(0,0,0,0.10)' }}
       transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-      className={cn("rounded-xl bg-white border border-slate-200 shadow-sm", className)}
+      className={cn("rounded-xl bg-card border border-border shadow-sm", className)}
       {...props}
     />
   )
@@ -44,7 +44,7 @@ const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HT
   ({ className, ...props }, ref) => (
     <h3
       ref={ref}
-      className={cn("text-base font-semibold leading-none tracking-tight text-slate-900", className)}
+      className={cn("text-base font-semibold leading-none tracking-tight text-foreground", className)}
       {...props}
     />
   )
@@ -55,7 +55,7 @@ const CardDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttribu
   ({ className, ...props }, ref) => (
     <p
       ref={ref}
-      className={cn("text-sm text-slate-500", className)}
+      className={cn("text-sm text-muted-foreground", className)}
       {...props}
     />
   )

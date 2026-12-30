@@ -1,106 +1,106 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '../../api/client';
+import { Check, FileText, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Circle, XCircle, Clock, Building, ArrowRight } from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { Card, CardContent } from '../../components/ui/Card';
-import { Badge } from '../../components/ui/Badge';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { Button } from '../../components/ui/Button';
+import { apiClient } from '../../api/client';
+import ErrorState from '../../components/ErrorState';
 import Loader from '../../components/Loader';
+import { Badge } from '../../components/ui/Badge';
+import { Button, cn } from '../../components/ui/Button';
+import { Card, CardContent } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { APPLICATION_STATUSES, formatDate, statusLabel, statusVariant } from '../../lib/status';
 
-export default function MyApplications() {
-  const { data: applications, isLoading } = useQuery({
-    queryKey: ['applications'],
-    queryFn: async () => {
-      const res = await apiClient.post('/applications/me');
-      return res.data;
-    }
-  });
+const STAGES = APPLICATION_STATUSES.filter((s) => s.value !== 'REJECTED');
 
-  if (isLoading) return <Loader text="Loading applications..." />;
+interface HistoryEntry {
+  id: string;
+  fromStatus: string | null;
+  toStatus: string;
+  changedAt: string;
+  note: string | null;
+}
+
+function Progress({ status, history }: { status: string; history: HistoryEntry[] }) {
+  const rejected = status === 'REJECTED';
+  // A rejected application stops at the last stage it actually reached
+  const reached = rejected
+    ? Math.max(0, ...history.flatMap((h) => [h.fromStatus, h.toStatus]).map((s) => STAGES.findIndex((x) => x.value === s)))
+    : STAGES.findIndex((s) => s.value === status);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      <PageHeader 
-        title="My Applications" 
-        description="Track the status of your placement applications."
-      />
-
-      <div className="space-y-4">
-        {applications?.length === 0 ? (
-          <EmptyState 
-            title="No applications yet"
-            description="You haven't applied to any placement drives yet."
-            action={
-              <Link to="/student/opportunities">
-                <Button>Browse Opportunities</Button>
-              </Link>
-            }
-          />
-        ) : (
-          applications?.map((app: any) => (
-            <Card key={app.id} className="transition-all hover:shadow-md">
-              <CardContent className="p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-                <div>
-                  <h3 className="font-semibold text-lg">{app.drive.title}</h3>
-                  <div className="text-sm text-muted-foreground flex items-center gap-1.5 mt-1">
-                    <Building className="w-4 h-4 text-primary" /> {app.drive.company?.name}
-                  </div>
-                  <div className="text-xs text-muted-foreground/80 mt-3 bg-muted/50 inline-block px-2 py-1 rounded-md">
-                    Applied on {new Date(app.appliedAt).toLocaleDateString()}
-                  </div>
-                </div>
-                
-                <div className="flex flex-col md:flex-row items-start md:items-center gap-4 w-full md:w-auto mt-4 md:mt-0">
-                  <div className="flex-1 md:flex-none">
-                    <StatusBadge status={app.status} />
-                  </div>
-                  <Link to={`/student/opportunities/${app.driveId}`} className="w-full md:w-auto">
-                    <Button variant="outline" className="w-full md:w-auto">
-                      View Drive <ArrowRight className="w-4 h-4 ml-2" />
-                    </Button>
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
-    </div>
+    <ol className="mt-6 grid grid-cols-6 gap-1.5">
+      {STAGES.map((stage, i) => {
+        const done = i <= reached;
+        const stopped = rejected && i === reached;
+        return (
+          <li key={stage.value} aria-current={i === reached ? 'step' : undefined}>
+            <div className={cn('h-1.5 rounded-full', stopped ? 'bg-destructive' : done ? 'bg-primary' : 'bg-muted')} />
+            <div className={cn('mt-2 hidden items-center gap-1 text-xs sm:flex', done ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+              {stopped ? <X className="h-3 w-3 text-destructive" /> : done && <Check className="h-3 w-3 text-primary" />}
+              {stage.label}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
-  let variant: 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning' = 'secondary';
-  let Icon = Circle;
+export default function MyApplications() {
+  const { data: applications = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ['applications'],
+    queryFn: async () => (await apiClient.get('/applications/me')).data as any[],
+  });
 
-  switch (status) {
-    case 'APPLIED':
-      variant = 'secondary';
-      Icon = Clock;
-      break;
-    case 'SHORTLISTED':
-    case 'ASSESSMENT':
-    case 'TECHNICAL_INTERVIEW':
-    case 'HR_INTERVIEW':
-      variant = 'warning';
-      Icon = Clock;
-      break;
-    case 'SELECTED':
-      variant = 'success';
-      Icon = CheckCircle2;
-      break;
-    case 'REJECTED':
-      variant = 'destructive';
-      Icon = XCircle;
-      break;
-  }
+  if (isLoading) return <Loader text="Loading applications…" />;
+  if (isError) return <ErrorState onRetry={refetch} />;
 
   return (
-    <Badge variant={variant} className="px-3 py-1.5 text-sm gap-2">
-      <Icon className="w-4 h-4" />
-      {status.replace(/_/g, ' ')}
-    </Badge>
+    <div className="space-y-6">
+      <PageHeader title="My applications" description="See which stage each application has reached." />
+      {applications.length === 0 ? (
+        <EmptyState
+          icon={<FileText className="h-8 w-8" />}
+          title="No applications yet"
+          description="Apply to a drive and follow its progress here."
+          action={<Link to="/student/opportunities"><Button>Browse opportunities</Button></Link>}
+        />
+      ) : (
+        <div className="space-y-4">
+          {applications.map((app) => {
+            const history = app.statusHistory as HistoryEntry[];
+            return (
+              <Card key={app.id}>
+                <CardContent className="p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <Link to={`/student/opportunities/${app.driveId}`} className="text-lg font-semibold hover:text-primary">{app.drive.title}</Link>
+                      <p className="text-sm text-muted-foreground">{app.drive.company?.name} · Applied {formatDate(app.appliedAt)}</p>
+                    </div>
+                    <Badge variant={statusVariant(app.status)}>{statusLabel(app.status)}</Badge>
+                  </div>
+                  <Progress status={app.status} history={history} />
+                  {history.length > 0 && (
+                    <details className="mt-5 text-sm">
+                      <summary className="cursor-pointer font-medium text-primary">View history</summary>
+                      <ul className="mt-3 space-y-3 border-l-2 border-border pl-4">
+                        {[...history].reverse().map((h) => (
+                          <li key={h.id}>
+                            <span className="font-medium">{statusLabel(h.toStatus)}</span>
+                            <span className="text-muted-foreground"> · {formatDate(h.changedAt)}</span>
+                            {h.note && h.note !== 'Applied' && <p className="text-muted-foreground">{h.note}</p>}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

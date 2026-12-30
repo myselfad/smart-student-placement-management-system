@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
+    "test": "turbo run test",
     "start": "node apps/api/dist/index.js",
     "start:api": "node apps/api/dist/index.js",
     "lint": "turbo run lint",
@@ -20,5 +21,6 @@
     "prettier": "^3.0.0",
     "typescript": "^5.0.0"
   },
-  "packageManager": "npm@11.16.0"
+  "packageManager": "npm@11.16.0",
+  "description": "Smart Student Placement Management System"
 }
